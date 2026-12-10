@@ -557,18 +557,22 @@
             if (allRows.length === 0) return [];
 
             const headerCols = parseCSVLine(allRows[0]).map(h => h.replace(/\s+/g, ' ').trim());
-            const findCol = (keywords, fallback) => {
-                const idx = headerCols.findIndex(h => keywords.some(k => h === k || h.includes(k)));
+            const upperHeaders = headerCols.map(h => h.toUpperCase());
+
+            const findExactOrIncludes = (exactList, partialList, fallback) => {
+                let idx = upperHeaders.findIndex(h => exactList.includes(h));
+                if (idx !== -1) return idx;
+                idx = upperHeaders.findIndex(h => partialList.some(k => h.includes(k)));
                 return idx !== -1 ? idx : fallback;
             };
 
-            const catIdx = findCol(['القسم', 'الفئة', 'التصنيف', 'category'], 0);
-            const nameIdx = findCol(['الاسم', 'الصنف', 'اسم الصنف', 'الوجبة', 'name'], 1);
-            const descIdx = findCol(['الوصف', 'المكونات', 'التفاصيل', 'desc'], 2);
-            const singleIdx = findCol(['السعر', 'سعر واحد', 'سعر', 'price'], 3);
-            const sIdx = findCol(['صغير', 'صغيره', 'S', 's'], 4);
-            const mIdx = findCol(['وسط', 'متوسط', 'M', 'm'], 5);
-            const lIdx = findCol(['كبير', 'كبيره', 'L', 'l'], 6);
+            const catIdx = findExactOrIncludes(['القسم', 'الفئة', 'التصنيف', 'CATEGORY'], ['القسم', 'الفئة', 'CATEGORY'], 0);
+            const nameIdx = findExactOrIncludes(['الاسم', 'الصنف', 'اسم الصنف', 'NAME'], ['الاسم', 'الصنف', 'NAME'], 1);
+            const descIdx = findExactOrIncludes(['الوصف', 'المكونات', 'التفاصيل', 'DESC'], ['الوصف', 'المكونات', 'DESC'], 2);
+            const singleIdx = findExactOrIncludes(['السعر', 'سعر واحد', 'سعر', 'PRICE'], ['السعر', 'PRICE'], 3);
+            const sIdx = findExactOrIncludes(['S', 'صغير', 'صغيره', 'SMALL'], ['صغير', 'SMALL'], 4);
+            const mIdx = findExactOrIncludes(['M', 'وسط', 'متوسط', 'MEDIUM'], ['وسط', 'متوسط', 'MEDIUM'], 5);
+            const lIdx = findExactOrIncludes(['L', 'كبير', 'كبيره', 'LARGE'], ['كبير', 'LARGE'], 6);
 
             const cleanPrice = (val) => {
                 if (!val) return '';
@@ -668,10 +672,17 @@
             const filteredItems = menuData.filter(i => i.category === cat && i.branchId === currentBranchKey);
 
             document.getElementById('menuList').innerHTML = filteredItems.map(item => {
-                let hasSizes = !!(item.priceS || item.priceM || item.priceL);
-                let hasSinglePrice = !hasSizes && !!item.singlePrice;
-                let defaultPrice = hasSizes ? (item.priceS || item.priceM || item.priceL || '0') : (item.singlePrice || '0');
-                let defaultSize = hasSizes ? (item.priceS ? 'صغير' : item.priceM ? 'وسط' : 'كبير') : '';
+                const availableSizes = [
+                    item.priceS ? { label: 'صغير', price: item.priceS } : null,
+                    item.priceM ? { label: 'وسط', price: item.priceM } : null,
+                    item.priceL ? { label: 'كبير', price: item.priceL } : null
+                ].filter(Boolean);
+
+                const showSizes = availableSizes.length >= 2;
+                const defaultPrice = showSizes
+                    ? availableSizes[0].price
+                    : (item.singlePrice || (availableSizes[0] ? availableSizes[0].price : '0'));
+                const defaultSize = showSizes ? availableSizes[0].label : '';
                 const safeName = item.name.replace(/'/g, "\\'");
 
                 return `
@@ -684,11 +695,9 @@
                         </div>
                         ${item.desc ? `<p class="food-desc">${item.desc}</p>` : ''}
                         
-                        ${hasSizes ? `
+                        ${showSizes ? `
                         <div class="sizes-row" style="display: flex; gap: 8px; margin-top: 8px;">
-                            ${item.priceS ? `<button class="size-btn ${defaultSize === 'صغير' ? 'active' : ''}" onclick="selectSize(this, '${item.priceS}', 'صغير')">صغير</button>` : ''}
-                            ${item.priceM ? `<button class="size-btn ${defaultSize === 'وسط' ? 'active' : ''}" onclick="selectSize(this, '${item.priceM}', 'وسط')">وسط</button>` : ''}
-                            ${item.priceL ? `<button class="size-btn ${defaultSize === 'كبير' ? 'active' : ''}" onclick="selectSize(this, '${item.priceL}', 'كبير')">كبير</button>` : ''}
+                            ${availableSizes.map((s, idx) => `<button class="size-btn ${idx === 0 ? 'active' : ''}" onclick="selectSize(this, '${s.price}', '${s.label}')">${s.label}</button>`).join('')}
                         </div>
                         <div class="size-hint">✨ اختر الحجم المناسب</div>` : '<div style="margin-bottom: 12px;"></div>'}
                         

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'malek-pizza-v7.2';
+const CACHE_NAME = 'malek-pizza-v8.2';
 const urlsToCache = [
   './',
   './index.html',
